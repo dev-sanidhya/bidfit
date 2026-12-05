@@ -1,0 +1,22 @@
+const T=require('./mktest.js')(__dirname);const {ctx}=T;
+const p={turnover:8.5,years:6,certs:['ISO 9001'],msme:true,projects:[{value:2.4},{value:1.1}]};
+T.eq('turnover short',ctx.check(p,{type:'min_turnover',value:10}).pass,false);T.eq('turnover gap',ctx.check(p,{type:'min_turnover',value:10}).gap,'short by 1.5');
+T.eq('turnover met',ctx.check(p,{type:'min_turnover',value:8.5}).pass,true);
+T.eq('years met',ctx.check(p,{type:'min_years',value:5}).pass,true);T.eq('years gap',ctx.check(p,{type:'min_years',value:8}).gap,'short by 2 year(s)');
+T.eq('cert match is case-insensitive',ctx.check(p,{type:'cert',value:'iso 9001'}).pass,true);T.eq('cert missing',ctx.check(p,{type:'cert',value:'ISO 14001'}).gap,'missing ISO 14001');
+T.eq('similar projects counted by size',ctx.check(p,{type:'similar_projects',count:2,minValue:2}).pass,false);T.eq('similar projects gap',ctx.check(p,{type:'similar_projects',count:2,minValue:2}).gap,'short by 1 project(s)');
+T.eq('similar projects met',ctx.check(p,{type:'similar_projects',count:2,minValue:1}).pass,true);
+T.eq('msme held',ctx.check(p,{type:'msme'}).pass,true);T.eq('msme not held',ctx.check({},{type:'msme'}).gap,'no MSME registration');
+T.eq('unknown type cannot be checked',ctx.check(p,{type:'weird'}).gap,'cannot check');
+T.eq('days between',ctx.daysBetween('2026-12-02','2026-12-20'),18);
+const e=ctx.evaluate(JSON.parse(ctx.SAMPLE_INPUTS[0]),JSON.parse(ctx.SAMPLE_INPUTS[1]));
+T.eq('sample is a no-go',e.decision,'NO-GO');T.eq('two blocking gaps',e.blockers.map(b=>b.id),['turnover','similar works']);T.eq('three of five met',e.met,3);T.eq('days left',e.days,18);
+// optional criteria never block
+const opt=ctx.evaluate({turnover:20,years:9,certs:[],projects:[]},{today:'2026-12-02',deadline:'2026-12-20',criteria:[{id:'a',type:'min_turnover',value:10},{id:'m',type:'msme',optional:true}]});
+T.eq('optional gap does not block',opt.decision,'GO');
+T.eq('tight deadline flagged',ctx.evaluate({turnover:20},{today:'2026-12-02',deadline:'2026-12-04',criteria:[{type:'min_turnover',value:10}]}).decision,'GO, but tight');
+T.eq('passed deadline',ctx.evaluate({turnover:20},{today:'2026-12-02',deadline:'2026-12-01',criteria:[{type:'min_turnover',value:10}]}).decision,'NO-GO (deadline passed)');
+T.eq('no dates still decides',ctx.evaluate({turnover:20},{criteria:[{type:'min_turnover',value:10}]}).days,null);
+const out=ctx.run(ctx.SAMPLE_INPUTS);T.eq('four stats',out.stats.length,4);T.eq('decision stat',out.stats[0][1],'NO-GO');T.eq('table row per criterion',out.table.rows.length,5);T.eq('blockers listed',out.items.length,2);T.eq('blocker is high severity',out.items[0].sev,'high');
+T.truthy('bad json',ctx.run(['{x','{}']).error.indexOf('valid JSON')>-1);T.truthy('no criteria',ctx.run(['{}','{}']).error.indexOf('criteria')>-1);
+T.done();
